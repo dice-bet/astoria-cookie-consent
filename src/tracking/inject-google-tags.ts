@@ -13,7 +13,8 @@ export type GoogleConsentCategories = Readonly<{ analytics: boolean; advertising
 
 let currentConsent: GoogleConsentCategories = { analytics: false, advertising: false };
 
-/** Consent Mode v2 defaults matching the visitor's categories (ads stay denied unless Advertising is on). */
+/** Consent Mode v2 state matching the visitor's categories. If the page already set a default (e.g. a Google Ads tag in the HTML), this sends an update instead, because a second default is ignored.
+ * Defaults matching the visitor's categories (ads stay denied unless Advertising is on). */
 function consentDefaultSnippet(): string {
   const a = currentConsent.analytics ? 'granted' : 'denied';
   const ads = currentConsent.advertising ? 'granted' : 'denied';
@@ -21,7 +22,8 @@ function consentDefaultSnippet(): string {
 window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 window.gtag = gtag;
-gtag('consent', 'default', {
+var hadConsentDefault = window.dataLayer.some(function (x) { return x && x[0] === 'consent' && x[1] === 'default'; });
+gtag('consent', hadConsentDefault ? 'update' : 'default', {
   'ad_storage': '${ads}',
   'analytics_storage': '${a}',
   'ad_user_data': '${ads}',
