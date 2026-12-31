@@ -9,19 +9,25 @@ function slugId(value: string, fallback: string): string {
   return value.replace(/[^a-zA-Z0-9_-]/g, '') || fallback;
 }
 
-/** Consent Mode v2 defaults, injected once tags are allowed (after Accept All). */
-function consentGrantedSnippet(): string {
+export type GoogleConsentCategories = Readonly<{ analytics: boolean; advertising: boolean }>;
+
+let currentConsent: GoogleConsentCategories = { analytics: false, advertising: false };
+
+/** Consent Mode v2 defaults matching the visitor's categories (ads stay denied unless Advertising is on). */
+function consentDefaultSnippet(): string {
+  const a = currentConsent.analytics ? 'granted' : 'denied';
+  const ads = currentConsent.advertising ? 'granted' : 'denied';
   return `
 window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 window.gtag = gtag;
 gtag('consent', 'default', {
-  'ad_storage': 'granted',
-  'analytics_storage': 'granted',
-  'ad_user_data': 'granted',
-  'ad_personalization': 'granted',
+  'ad_storage': '${ads}',
+  'analytics_storage': '${a}',
+  'ad_user_data': '${ads}',
+  'ad_personalization': '${ads}',
   'functionality_storage': 'granted',
-  'personalization_storage': 'granted',
+  'personalization_storage': '${ads}',
   'security_storage': 'granted'
 });
 `.trim();
@@ -36,7 +42,7 @@ window.dataLayer.push({ ga_measurement_id: ${JSON.stringify(gaId)} });
 
 function gtmBootstrapSnippet(gtmId: string, gaId: string): string {
   const prep = gaId ? `${dataLayerPrepSnippet(gaId)}\n` : '';
-  return `${consentGrantedSnippet()}
+  return `${consentDefaultSnippet()}
 ${prep}(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
 new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
 j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
@@ -73,8 +79,12 @@ function isGaLoaded(gaId: string): boolean {
 }
 
 /** Inject GTM and/or gtag GA4 after cookie banner Accept All. Safe to call on each accept. */
-export function injectGoogleTracking(ids: Readonly<{ gaId?: string; gtmId?: string }>): void {
+export function injectGoogleTracking(
+  ids: Readonly<{ gaId?: string; gtmId?: string }>,
+  consent: GoogleConsentCategories = { analytics: true, advertising: false },
+): void {
   if (typeof window === 'undefined') return;
+  currentConsent = consent;
 
   const gaId = /^G-[A-Z0-9]+$/i.test(ids.gaId?.trim() ?? '') ? ids.gaId!.trim() : '';
   const gtmId = /^GTM-[A-Z0-9]+$/i.test(ids.gtmId?.trim() ?? '') ? ids.gtmId!.trim() : '';
@@ -90,7 +100,7 @@ export function injectGoogleTracking(ids: Readonly<{ gaId?: string; gtmId?: stri
   if (gaId) {
     if (isGaLoaded(gaId)) return;
     const gaSlug = slugId(gaId, 'ga');
-    appendInlineScript(`google-gtag-consent-${gaSlug}`, consentGrantedSnippet());
+    appendInlineScript(`google-gtag-consent-${gaSlug}`, consentDefaultSnippet());
     appendExternalScript(
       `google-gtag-js-${gaSlug}`,
       `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`,

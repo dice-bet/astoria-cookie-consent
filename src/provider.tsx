@@ -2,7 +2,6 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-import { revokeGoogleTracking } from './revoke-tracking';
 import {
   DEFAULT_ADVERTISING_DESCRIPTION,
   DEFAULT_CONSENT_DOCS_DESCRIPTION,
@@ -86,6 +85,8 @@ type CookieConsentCtx = Readonly<{
   categories: CookieConsentCategories | null;
   gpcHonored: boolean;
   bannerVisible: boolean;
+  /** True once the stored choice (or its absence) has been read on the client. */
+  resolved: boolean;
   acceptAll: () => void;
   decline: () => void;
   openManageCookies: () => void;
@@ -203,9 +204,6 @@ export function CookieConsentProvider(
     setDraftCategories(categoriesWithGpc);
     setManageOpen(false);
     setSettingsOpen(false);
-    if (!categoriesWithGpc.analytics && !categoriesWithGpc.advertising) {
-      revokeGoogleTracking();
-    }
   }, []);
 
   const acceptAll = useCallback(() => {
@@ -215,7 +213,6 @@ export function CookieConsentProvider(
 
   const decline = useCallback(() => {
     persist('rejected', NECESSARY_ONLY);
-    revokeGoogleTracking();
   }, [persist]);
 
   const saveCustom = useCallback(() => {
@@ -234,11 +231,12 @@ export function CookieConsentProvider(
       categories,
       gpcHonored,
       bannerVisible,
+      resolved: mounted,
       acceptAll,
       decline,
       openManageCookies,
     }),
-    [acceptAll, bannerVisible, categories, decline, gpcHonored, openManageCookies, preference],
+    [acceptAll, bannerVisible, categories, decline, gpcHonored, mounted, openManageCookies, preference],
   );
 
   return (
@@ -306,7 +304,7 @@ export function CookieConsentProvider(
                     </p>
                     <p className="text-pretty text-neutral-600">
                       You do not have to consent to browse this website or to obtain any product or service. Click
-                      &quot;Reject All&quot; and we will use only the cookies strictly necessary to operate this website
+                      &quot;Reject Non-Essential&quot; and we will use only the cookies strictly necessary to operate this website
                       or click &quot;Cookie Settings&quot; to choose by category. You can change or withdraw your choices
                       at any time through the &quot;Cookie Settings&quot; or &quot;Your Privacy Choices&quot; link on this
                       website, and we honor Global Privacy Control signals. Changes apply to future tracking activities
@@ -399,18 +397,18 @@ export function CookieConsentProvider(
                         variant="outline"
                         size="lg"
                         className="min-w-[7.5rem] flex-1 px-5 sm:flex-none"
-                        onClick={decline}
+                        onClick={() => setSettingsOpen(true)}
                       >
-                        Reject All
+                        Cookie Settings
                       </Button>
                       <Button
                         type="button"
                         variant="outline"
                         size="lg"
                         className="min-w-[7.5rem] flex-1 px-5 sm:flex-none"
-                        onClick={() => setSettingsOpen(true)}
+                        onClick={decline}
                       >
-                        Cookie Settings
+                        Reject Non-Essential
                       </Button>
                       <Button
                         type="button"

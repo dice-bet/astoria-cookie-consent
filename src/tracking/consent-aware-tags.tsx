@@ -1,8 +1,13 @@
 'use client';
 
-import { useEffect, type ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 
-import { revokeGoogleTracking } from '../revoke-tracking';
+import {
+  clearAdvertisingCookies,
+  clearAnalyticsCookies,
+  revokeGoogleTracking,
+  updateGoogleConsent,
+} from '../revoke-tracking';
 import { injectGoogleTracking } from './inject-google-tags';
 import { injectTrustedTvScript } from './inject-trustedtv';
 import { useTrackingScriptsAllowed } from './use-tracking-scripts-allowed';
@@ -19,25 +24,49 @@ export type ConsentAwareTagsProps = Readonly<{
   enabled?: boolean;
 }>;
 
+type Loaded = { google: boolean; advertising: boolean };
+
 /**
- * Shared consent gating. Loads marketing tags only after cookie categories permit them:
- * - Google Tag Manager / gtag GA4 when Analytics is on
- * - TrustedTV bundle (Meta Pixel, Amazon attribution) when Advertising is on
+ * Shared consent gating. Runs on every consent change, right away:
+ * - Turning a category ON loads its tags immediately (Google with matching Consent Mode, ad pixels).
+ * - Turning a category OFF denies it in Consent Mode and deletes its first-party cookies immediately.
+ *   If that category's scripts already ran on this page, the page reloads so no tag keeps running.
+ * - Categories that are off always have their leftover cookies deleted on page load.
  */
 export function ConsentAwareTags(props: ConsentAwareTagsProps): ReactElement | null {
   const enabled = props.enabled ?? true;
   const advertisingPixels = props.advertisingPixels ?? true;
   const { gaId, gtmId, onAdvertisingAllowed } = props;
   const { analyticsAllowed, advertisingAllowed, resolved } = useTrackingScriptsAllowed();
+  const loaded = useRef<Loaded>({ google: false, advertising: false });
 
   useEffect(() => {
     if (!enabled || !resolved) return;
-    // Tear down then re-inject only permitted categories so toggling categories clears the rest.
-    revokeGoogleTracking();
-    if (analyticsAllowed && (gaId || gtmId)) injectGoogleTracking({ gaId, gtmId });
-    if (advertisingAllowed) {
+    const hasGoogle = Boolean(gaId || gtmId);
+    const consent = { analytics: analyticsAllowed, advertising: advertisingAllowed };
+
+    // 1. Withdrawals: stop and delete right away.
+    if (!analyticsAllowed) clearAnalyticsCookies();
+    if (!advertisingAllowed) clearAdvertisingCookies();
+    const googleWithdrawn = loaded.current.google && !analyticsAllowed && !advertisingAllowed;
+    const adsWithdrawn = loaded.current.advertising && !advertisingAllowed;
+    if (loaded.current.google) updateGoogleConsent(consent);
+    if (googleWithdrawn || adsWithdrawn) {
+      revokeGoogleTracking();
+      // Scripts that already ran cannot be unloaded; a reload guarantees nothing keeps tracking.
+      window.location.reload();
+      return;
+    }
+
+    // 2. Grants: load right away.
+    if (hasGoogle && (analyticsAllowed || advertisingAllowed)) {
+      injectGoogleTracking({ gaId, gtmId }, consent);
+      loaded.current.google = true;
+    }
+    if (advertisingAllowed && !loaded.current.advertising) {
       onAdvertisingAllowed?.();
       if (advertisingPixels) injectTrustedTvScript();
+      loaded.current.advertising = true;
     }
   }, [advertisingAllowed, advertisingPixels, analyticsAllowed, enabled, gaId, gtmId, onAdvertisingAllowed, resolved]);
 

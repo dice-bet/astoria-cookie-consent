@@ -83,7 +83,51 @@ function clearMatchingCookies(matcher: RegExp): void {
   }
 }
 
-/** Tear down marketing tags and clear related first-party cookies after Decline. */
+/** First-party cookies set by analytics tags (GA4 / Universal Analytics / GTM). */
+export const ANALYTICS_COOKIE_PATTERN = /^(_ga|_gid|_gat|_dc_gtm_|FPLC|FPGSID|FPID|__utm)/i;
+/** First-party cookies set by advertising tags (Google Ads, Meta Pixel, Amazon attribution). */
+export const ADVERTISING_COOKIE_PATTERN = /^(_gcl_|_gac_|_fbp|_fbc|aatSession|_uet)/i;
+/** localStorage keys written by advertising tags. */
+const ADVERTISING_STORAGE_KEYS = ['lastExternalReferrer', 'lastExternalReferrerTime'];
+
+/** Delete analytics cookies right away (used when Analytics is off). */
+export function clearAnalyticsCookies(): void {
+  if (typeof window === 'undefined') return;
+  clearMatchingCookies(ANALYTICS_COOKIE_PATTERN);
+}
+
+/** Delete advertising cookies and storage right away (used when Advertising is off). */
+export function clearAdvertisingCookies(): void {
+  if (typeof window === 'undefined') return;
+  clearMatchingCookies(ADVERTISING_COOKIE_PATTERN);
+  for (const key of ADVERTISING_STORAGE_KEYS) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+/** Consent Mode v2 update for the current categories (granted or denied per category). */
+export function updateGoogleConsent(categories: Readonly<{ analytics: boolean; advertising: boolean }>): void {
+  if (typeof window === 'undefined') return;
+  window.dataLayer = window.dataLayer || [];
+  if (typeof window.gtag !== 'function') {
+    window.gtag = function gtag(...args: unknown[]) {
+      window.dataLayer!.push(args);
+    };
+  }
+  const ads = categories.advertising ? 'granted' : 'denied';
+  window.gtag('consent', 'update', {
+    analytics_storage: categories.analytics ? 'granted' : 'denied',
+    ad_storage: ads,
+    ad_user_data: ads,
+    ad_personalization: ads,
+  });
+}
+
+/** Tear down every marketing tag and clear all analytics and advertising cookies. */
 export function revokeGoogleTracking(): void {
   if (typeof window === 'undefined') return;
 
@@ -91,5 +135,6 @@ export function revokeGoogleTracking(): void {
   revokeMetaConsent();
   removeInjectedTrackingScripts();
   stubRevokedTrackingGlobals();
-  clearMatchingCookies(/^(_ga|_gid|_gat|_gac_|_gcl_|_dc_gtm_|FPLC|FPGSID|__utm|_fbp|_fbc)/i);
+  clearAnalyticsCookies();
+  clearAdvertisingCookies();
 }
