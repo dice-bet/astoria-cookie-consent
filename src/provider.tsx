@@ -141,13 +141,13 @@ export function CookieConsentProvider(
   const { config } = props;
   const siteBrand = config.siteBrand;
   const namedPartners = config.namedPartners ?? DEFAULT_NAMED_PARTNERS;
-  const consentDocs =
+  // Form consent records (TrustedForm / Jornaya) are part of submitting a lead form, covered by the
+  // form's own TCPA consent, so they are disclosed here but not gated by cookie choices.
+  const formRecords =
     config.consentDocumentation === false
       ? null
       : (config.consentDocumentation ?? { description: DEFAULT_CONSENT_DOCS_DESCRIPTION });
-  const allOn: CookieConsentCategories = consentDocs
-    ? ALL_CATEGORIES_ON
-    : { ...ALL_CATEGORIES_ON, consentDocumentation: false };
+  const allOn: CookieConsentCategories = ALL_CATEGORIES_ON;
   const [mounted, setMounted] = useState(false);
   const [preference, setPreference] = useState<CookieConsentState>('unset');
   const [categories, setCategories] = useState<CookieConsentCategories | null>(null);
@@ -216,7 +216,7 @@ export function CookieConsentProvider(
   }, [persist]);
 
   const saveCustom = useCallback(() => {
-    persist('custom', consentDocs ? draftCategories : { ...draftCategories, consentDocumentation: false });
+    persist('custom', { ...draftCategories, consentDocumentation: Boolean(formRecords) });
   }, [draftCategories, persist]);
 
   const openManageCookies = useCallback(() => {
@@ -267,9 +267,18 @@ export function CookieConsentProvider(
                   <>
                     <p className="text-pretty text-neutral-600">
                       Some technologies are strictly necessary to operate this website and cannot be disabled. Analytics,
-                      advertising, session replay, consent documentation, and similar technologies are optional and will
-                      not operate unless you provide consent.
+                      advertising, and similar tracking technologies are optional and will not operate unless you provide
+                      consent.
                     </p>
+                    {formRecords ? (
+                      <p className="text-pretty text-neutral-600">
+                        If you choose to submit a request form on this website, form consent tools{' '}
+                        {`(${formRecords.description.replace(/\.$/, '')})`} record your form session, including the information
+                        you enter, to create a certificate of your consent and a legal record of your request. These records
+                        are part of submitting a form, which has its own consent disclosure, and are not controlled by the
+                        cookie choices below.
+                      </p>
+                    ) : null}
                     <p className="text-pretty text-neutral-600">
                       Astoria Company and the partners named below use cookies, pixels, embedded third-party content, chat
                       tools, analytics technologies, and similar tracking technologies on this website ({siteBrand}).
@@ -298,7 +307,7 @@ export function CookieConsentProvider(
                       Clicking &quot;Accept All&quot; is your electronic signature and means that you consent to our and
                       the named partners&apos; use of these cookies and tracking technologies, including the monitoring,
                       recording, interception, and sharing of your interactions (session replay technology) with this
-                      website as described above, for the analytics, advertising, marketing, and consent documentation
+                      website as described above, for the analytics, advertising, and marketing
                       purposes described in our Cookie Policy. This consent applies only to this website and these
                       purposes.
                     </p>
@@ -337,16 +346,15 @@ export function CookieConsentProvider(
                         setDraftCategories((prev) => ({ ...prev, advertising: checked }))
                       }
                     />
-                    {consentDocs ? (
-                    <CategoryToggle
-                      id="cookie-cat-consent-docs"
-                      label="Consent documentation"
-                      description={consentDocs.description}
-                      checked={draftCategories.consentDocumentation}
-                      onCheckedChange={(checked) =>
-                        setDraftCategories((prev) => ({ ...prev, consentDocumentation: checked }))
-                      }
-                    />
+                    {formRecords ? (
+                      <CategoryToggle
+                        id="cookie-cat-consent-docs"
+                        label="Form consent records (only when you submit a form)"
+                        description={`${formRecords.description} Part of submitting a form, covered by the form's own consent disclosure.`}
+                        checked
+                        disabled
+                        onCheckedChange={() => undefined}
+                      />
                     ) : null}
                   </div>
                 )}
