@@ -22,6 +22,8 @@ export const ADVERTISING_SCRIPT_HOSTS: readonly RegExp[] = [
   /(^|\.)static\.ads-twitter\.com$/i, // X (Twitter) Pixel
   /(^|\.)a\.quora\.com$/i, // Quora Pixel
   /(^|\.)amazon-adsystem\.com$/i, // Amazon attribution
+  /(^|\.)bzrcdn\.openai\.com$/i, // OpenAI (ChatGPT) ads pixel
+  /(^|\.)bzr\.openai\.com$/i,
   /(^|\.)googleadservices\.com$/i, // Google Ads remarketing loaded outside Consent Mode
   /(^|\.)doubleclick\.net$/i,
 ];
