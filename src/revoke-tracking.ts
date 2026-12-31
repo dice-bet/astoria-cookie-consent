@@ -84,9 +84,9 @@ function clearMatchingCookies(matcher: RegExp): void {
 }
 
 /** First-party cookies set by analytics tags (GA4 / Universal Analytics / GTM). */
-export const ANALYTICS_COOKIE_PATTERN = /^(_ga|_gid|_gat|_dc_gtm_|FPLC|FPGSID|FPID|__utm)/i;
-/** First-party cookies set by advertising tags (Google Ads, Meta Pixel, Amazon attribution). */
-export const ADVERTISING_COOKIE_PATTERN = /^(_gcl_|_gac_|_fbp|_fbc|aatSession|_uet)/i;
+export const ANALYTICS_COOKIE_PATTERN = /^(_ga|_gid|_gat|_dc_gtm_|FPLC|FPGSID|FPID|__utm|_hj|_clck|_clsk)/i;
+/** First-party cookies set by advertising tags (Google Ads, Meta, TikTok, Outbrain, Taboola, Bing, Reddit, Snap, Pinterest, LinkedIn, X, Amazon). */
+export const ADVERTISING_COOKIE_PATTERN = /^(_gcl_|_gac_|_fbp|_fbc|aatSession|_uet|_ttp|_tt_enable_cookie|ttcsid|__obref|obuid|_tfa|_rdt_uuid|_scid|_sctr|_pin_unauth|_epik|li_fat_id|_twclid|muc_ads|__qca)/i;
 /** localStorage keys written by advertising tags. */
 const ADVERTISING_STORAGE_KEYS = ['lastExternalReferrer', 'lastExternalReferrerTime'];
 

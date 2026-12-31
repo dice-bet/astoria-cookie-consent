@@ -11,6 +11,7 @@ import {
 } from '../revoke-tracking';
 import { injectGoogleTracking } from './inject-google-tags';
 import { injectTrustedTvScript } from './inject-trustedtv';
+import { installScriptGuard, setScriptGuardConsent } from './script-guard';
 import { useTrackingScriptsAllowed } from './use-tracking-scripts-allowed';
 
 export type ConsentAwareTagsProps = Readonly<{
@@ -45,6 +46,10 @@ export function ConsentAwareTags(props: ConsentAwareTagsProps): ReactElement | n
     if (!enabled || !resolved) return;
     const hasGoogle = Boolean(gaId || gtmId);
     const consent = { analytics: analyticsAllowed, advertising: advertisingAllowed };
+
+    // 0. Hold back ad and session-replay vendors for categories that are off, whoever loads them.
+    installScriptGuard();
+    setScriptGuardConsent(consent);
 
     // 1. Withdrawals: stop and delete right away.
     if (!analyticsAllowed) clearAnalyticsCookies();
