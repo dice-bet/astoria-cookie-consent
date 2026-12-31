@@ -1,6 +1,6 @@
 {
   "name": "@astoria/cookie-consent",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Shared cookie consent banner for Astoria Company network sites (single source of truth).",
   "license": "UNLICENSED",
   "main": "src/index.ts",

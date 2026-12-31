@@ -127,6 +127,28 @@ export function updateGoogleConsent(categories: Readonly<{ analytics: boolean; a
   });
 }
 
+/**
+ * Block the Meta Pixel before any tag manager can load it. The standard Meta snippet (used by GTM
+ * templates) exits early when `window.fbq` already exists, so a queue stub with consent revoked
+ * means GTM cannot start the pixel or set _fbp while Advertising is off.
+ */
+export function blockMetaPixel(): void {
+  if (typeof window === 'undefined') return;
+  type FbqStub = ((...args: unknown[]) => void) & { queue: unknown[]; loaded: boolean; version: string; push: unknown };
+  if (typeof window.fbq !== 'function') {
+    const stub = function fbq(...args: unknown[]) {
+      stub.queue.push(args);
+    } as FbqStub;
+    stub.queue = [];
+    stub.loaded = true;
+    stub.version = '2.0';
+    stub.push = stub;
+    window.fbq = stub;
+    window._fbq = stub;
+  }
+  window.fbq('consent', 'revoke');
+}
+
 /** Tear down every marketing tag and clear all analytics and advertising cookies. */
 export function revokeGoogleTracking(): void {
   if (typeof window === 'undefined') return;

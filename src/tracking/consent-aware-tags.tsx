@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 
 import {
+  blockMetaPixel,
   clearAdvertisingCookies,
   clearAnalyticsCookies,
   revokeGoogleTracking,
@@ -58,7 +59,9 @@ export function ConsentAwareTags(props: ConsentAwareTagsProps): ReactElement | n
       return;
     }
 
-    // 2. Grants: load right away.
+    // 2. Grants: load right away. While Advertising is off, block the Meta Pixel first so a GTM
+    //    container cannot start it on its own.
+    if (!advertisingAllowed) blockMetaPixel();
     if (hasGoogle && (analyticsAllowed || advertisingAllowed)) {
       injectGoogleTracking({ gaId, gtmId }, consent);
       loaded.current.google = true;
