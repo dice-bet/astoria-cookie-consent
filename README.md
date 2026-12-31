@@ -4,7 +4,7 @@ Shared cookie consent banner for every Astoria Company network site. This repo i
 
 Each site installs it pinned to a tag:
 
-    "@astoria/cookie-consent": "github:dice-bet/astoria-cookie-consent#v1.0.0"
+    "@astoria/cookie-consent": "https://codeload.github.com/dice-bet/astoria-cookie-consent/tar.gz/refs/tags/v1.0.0"
 
 and passes only its own settings (site name, named partners, category descriptions) through `config`. See `src/config.ts`.
 
